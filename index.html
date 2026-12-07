@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>استقبال المستشفى: نقطة الفوترة وجهاز الدفع</title>
+<title>مستشفى لولو: نقطة الفوترة وجهاز الدفع</title>
 <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;700;800&display=swap" rel="stylesheet">
 <style>
 :root{
@@ -160,6 +160,39 @@ h1{
 }
 #newCust:hover{background:var(--teal-dark)}
 #newCust:active{transform:scale(.96)}
+.cust-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.q-badge{
+  background:var(--dev);
+  color:#fff;
+  padding:4px 10px;
+  border-radius:8px;
+  font-weight:800;
+  font-size:.9rem;
+  display:inline-flex;
+  align-items:center;
+  gap:4px;
+  margin-inline-end:6px;
+}
+#callBtn{
+  background:var(--ins);
+  color:#fff;
+  border-radius:10px;
+  padding:9px 14px;
+  font-weight:800;
+  white-space:nowrap;
+  transition:opacity .15s,transform .08s;
+}
+#callBtn:hover{opacity:.9}
+#callBtn:active{transform:scale(.96)}
+.inv-call{
+  background:var(--ins);
+  color:#fff;
+  border-radius:8px;
+  padding:4px 10px;
+  font-weight:700;
+  font-size:.85rem;
+}
+.inv-call:hover{opacity:.9}
 .grid{display:grid;grid-template-columns:1.5fr 1fr;gap:14px;align-items:start}
 @media(max-width:640px){.grid{grid-template-columns:1fr}}
 .dev{
@@ -312,17 +345,21 @@ td,th{padding:6px;text-align:start;border-bottom:1px solid rgba(128,150,175,.25)
 </head>
 <body>
 <header>
-  <h1><span class="badge" aria-hidden="true">✚</span> استقبال المستشفى</h1>
+  <h1><span class="badge" aria-hidden="true">✚</span> مستشفى لولو</h1>
   <div class="stats">
     <div class="chip"><small>النقاط</small><span id="sc">0</span></div>
     <div class="chip"><small>الإيرادات</small><span id="sl">0.00</span> ر.س</div>
     <button id="snd" class="ctrl-btn" type="button" aria-label="تشغيل أو إيقاف الصوت">🔊 الصوت</button>
+    <button id="ttsBtn" class="ctrl-btn" type="button" aria-label="تشغيل أو إيقاف نطق الأزرار">🗣️ نطق الأزرار</button>
     <button id="themeBtn" class="ctrl-btn" type="button" aria-label="تبديل الوضع الليلي والنهاري">🌙 ليلي</button>
   </div>
 </header>
 <div id="cust">
   <span id="custText"></span>
-  <button id="newCust" type="button">مريض جديد</button>
+  <div class="cust-actions">
+    <button id="callBtn" type="button">📢 نداء الدور</button>
+    <button id="newCust" type="button">مريض جديد</button>
+  </div>
 </div>
 <main class="grid">
   <section class="dev" aria-label="نقطة الفوترة الطبية">
@@ -364,7 +401,7 @@ td,th{padding:6px;text-align:start;border-bottom:1px solid rgba(128,150,175,.25)
 </section>
 <script>
 const $=s=>document.querySelector(s),fmt=n=>n.toFixed(2),MN={mada:'مدى',ins:'التأمين الطبي',apple:'Apple Pay'};
-let ac=null,on=true,dark=false;
+let ac=null,on=true,ttsOn=true,dark=false;
 
 function ensureAudio(){
   if(!on)return null;
@@ -395,7 +432,8 @@ const S={
   print:()=>{[0,.08,.16,.24,.32].forEach(a=>tn(320,.04,'square',a,.03))},
   coin:()=>{tn(988,.08,'sine',0,.07);tn(1318,.15,'sine',.08,.07)},
   beep:()=>{tn(740,.08,'sine',0,.06);tn(988,.1,'sine',.1,.06)},
-  processing:()=>{[0,.25,.5,.75,1].forEach(a=>tn(520+a*360,.08,'sine',a,.05))}
+  processing:()=>{[0,.25,.5,.75,1].forEach(a=>tn(520+a*360,.08,'sine',a,.05))},
+  pa:()=>{tn(659,.22,'sine',0,.09);tn(523,.35,'sine',.24,.09)}
 };
 
 const P=[
@@ -417,6 +455,50 @@ const P=[
 ].map((p,i)=>({id:i,n:p[0],e:p[1],p:p[2],s:10}));
 
 let cart={},st='idle',pin='',score=0,sales=0,cnt=0,log=[],order=null,t0=0,tab='inv',busy=false;
+let invoiceNum=100,lastInvoiceNum=null,hasUserGesture=false;
+
+function speakHospital(text){
+  if(!on)return;
+  S.pa();
+  if(!('speechSynthesis' in window))return;
+  try{
+    window.speechSynthesis.cancel();
+    setTimeout(()=>{
+      const u=new SpeechSynthesisUtterance(text);
+      u.lang='ar-SA';
+      u.rate=0.95;
+      u.pitch=1.0;
+      const voices=window.speechSynthesis.getVoices();
+      const arVoice=voices.find(v=>v.lang&&v.lang.toLowerCase().startsWith('ar'));
+      if(arVoice)u.voice=arVoice;
+      window.speechSynthesis.speak(u);
+    },380);
+  }catch(e){}
+}
+
+function announceInvoice(num){
+  if(!num)return;
+  speakHospital('صاحب الفاتورة رقم '+num+'، يرجى التوجه إلى استقبال مستشفى لولو.');
+}
+
+const DIGITS={'0':'صفر','1':'واحد','2':'اثنان','3':'ثلاثة','4':'أربعة','5':'خمسة','6':'ستة','7':'سبعة','8':'ثمانية','9':'تسعة','✕':'مسح','✓':'تأكيد'};
+const PAY_SPEAK={mada:'مدى',ins:'تأمين طبي',apple:'أبل باي'};
+
+function speakBtn(text){
+  if(!ttsOn||!text||!('speechSynthesis' in window))return;
+  try{
+    window.speechSynthesis.cancel();
+    const u=new SpeechSynthesisUtterance(text);
+    u.lang='ar-SA';
+    u.rate=1.08;
+    u.pitch=1.0;
+    const voices=window.speechSynthesis.getVoices();
+    const arVoice=voices.find(v=>v.lang&&v.lang.toLowerCase().startsWith('ar'));
+    if(arVoice)u.voice=arVoice;
+    window.speechSynthesis.speak(u);
+  }catch(e){}
+}
+
 const total=()=>Object.entries(cart).reduce((a,[i,q])=>a+P[i].p*q,0);
 function msg(t){$('#msg').textContent=t}
 
@@ -442,31 +524,40 @@ function renderTab(){
   document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('on',b.dataset.t===tab));
   $('#tab').innerHTML=tab==='inv'
     ?`<table><tr><th>الخدمة / المستلزم</th><th>المتاح</th><th>السعر</th><th></th></tr>${P.map(p=>`<tr><td>${p.e} ${p.n}</td><td>${p.s}</td><td>${fmt(p.p)} ر.س</td><td><button type="button" class="rs" data-r="${p.id}">توريد +5</button></td></tr>`).join('')}</table>`
-    :`<p><b>إجمالي الإيرادات:</b> ${fmt(sales)} ر.س · <b>عدد المرضى:</b> ${cnt}</p>${log.length?`<table><tr><th>الوقت</th><th>وسيلة الدفع</th><th>المبلغ</th></tr>${log.slice(0,8).map(l=>`<tr><td>${l.t}</td><td>${MN[l.m]}</td><td>${fmt(l.a)} ر.س</td></tr>`).join('')}</table>`:'<p style="color:var(--mut)">لا توجد فواتير مسجلة بعد.</p>'}`;
+    :`<p><b>إجمالي الإيرادات:</b> ${fmt(sales)} ر.س · <b>عدد الفواتير:</b> ${cnt}</p>${log.length?`<table><tr><th>رقم الفاتورة</th><th>الوقت</th><th>وسيلة الدفع</th><th>المبلغ</th><th></th></tr>${log.slice(0,8).map(l=>`<tr><td><b>#${l.num}</b></td><td>${l.t}</td><td>${MN[l.m]}</td><td>${fmt(l.a)} ر.س</td><td><button type="button" class="inv-call" data-call="${l.num}">📢 نداء</button></td></tr>`).join('')}</table>`:'<p style="color:var(--mut)">لا توجد فواتير مسجلة بعد.</p>'}`;
 }
 
 function custText(){
   const box=$('#custText');
   if(!order){box.innerHTML='لا يوجد مريض في الانتظار الآن. اضغط «مريض جديد» للبدء.';return}
-  box.innerHTML=`🏥 المريض يطلب: <b>${Object.entries(order.items).map(([i,q])=>P[i].e+' '+P[i].n+' ×'+q).join('، ')}</b> <span>— الدفع بـ <b>${MN[order.m]}</b></span>`;
+  box.innerHTML=`<span class="q-badge">فاتورة #${order.num}</span> المريض يطلب: <b>${Object.entries(order.items).map(([i,q])=>P[i].e+' '+P[i].n+' ×'+q).join('، ')}</b> <span>— الدفع بـ <b>${MN[order.m]}</b></span>`;
 }
 
-function newCustomer(){
+function newCustomer(shouldAnnounce=false){
   const pool=P.filter(p=>p.s>0).sort(()=>Math.random()-.5).slice(0,1+Math.floor(Math.random()*3)),items={};
   pool.forEach(p=>items[p.id]=Math.min(p.s,1+Math.floor(Math.random()*2)));
-  order=pool.length?{items,m:['mada','ins','apple'][Math.floor(Math.random()*3)]}:null;
+  if(pool.length){
+    invoiceNum++;
+    order={num:invoiceNum,items,m:['mada','ins','apple'][Math.floor(Math.random()*3)]};
+  }else{
+    order=null;
+  }
   t0=Date.now();
   custText();
-  if(order)S.beep();
+  if(order){
+    if(shouldAnnounce&&hasUserGesture)announceInvoice(order.num);
+    else S.beep();
+  }
   busy=false;
 }
 
 function resetForNewCustomer(){
   if(st==='busy')return;
+  hasUserGesture=true;
   cart={};st='idle';pin='';order=null;busy=false;
   $('#rc').classList.remove('on');
   msg('تم استدعاء مريض جديد');
-  newCustomer();render();
+  newCustomer(true);render();
 }
 
 function add(id,d){
@@ -525,72 +616,115 @@ function finish(m){
   const t=total(),now=new Date(),time=now.toLocaleTimeString('ar-SA',{hour:'2-digit',minute:'2-digit'});
   const lines=Object.entries(cart).map(([i,q])=>`<div style="display:flex;justify-content:space-between"><span>${P[i].n} ×${q}</span><span>${fmt(P[i].p*q)}</span></div>`).join('');
   Object.entries(cart).forEach(([i,q])=>P[i].s-=q);
-  sales+=t;cnt++;log.unshift({t:time,m,a:t});
+  const invNum=order?order.num:++invoiceNum;
+  lastInvoiceNum=invNum;
+  sales+=t;cnt++;log.unshift({num:invNum,t:time,m,a:t});
   const ok=order&&Object.keys(cart).length===Object.keys(order.items).length&&Object.entries(order.items).every(([i,q])=>cart[i]===q);
   const sec=(Date.now()-t0)/1000,bonus=Math.max(0,Math.round(40-sec));
   S.ok();
-  if(ok){score+=100+bonus;msg('تمت الموافقة! فاتورة صحيحة +'+(100+bonus))}
-  else{score=Math.max(0,score-30);msg('تمت الموافقة، لكن الفاتورة لا تطابق طلب المريض −30')}
+  if(ok){score+=100+bonus;msg('تمت الموافقة! فاتورة #'+invNum+' صحيحة +'+(100+bonus))}
+  else{score=Math.max(0,score-30);msg('تمت الموافقة لفاتورة #'+invNum+'، لكنها لا تطابق الطلب −30')}
   const rc=$('#rc');
   rc.classList.remove('on');
-  rc.innerHTML=`<b>✚ فاتورة طبية — استقبال المستشفى</b><hr>${lines}<hr><div style="display:flex;justify-content:space-between"><b>الإجمالي</b><b>${fmt(t)} ر.س</b></div><div>الضريبة ١٥٪: ${fmt(t*15/115)} ر.س</div><div>الدفع: ${MN[m]}</div><div>${time}</div><hr><div style="text-align:center">نتمنى لكم الشفاء العاجل</div>`;
+  rc.innerHTML=`<b>✚ فاتورة طبية رقم #${invNum}</b><div>مستشفى لولو — الاستقبال</div><hr>${lines}<hr><div style="display:flex;justify-content:space-between"><b>الإجمالي</b><b>${fmt(t)} ر.س</b></div><div>الضريبة ١٥٪: ${fmt(t*15/115)} ر.س</div><div>الدفع: ${MN[m]}</div><div>${time}</div><hr><div style="text-align:center">نتمنى لكم الشفاء العاجل</div>`;
   void rc.offsetWidth;
   rc.classList.add('on');
   setTimeout(S.print,450);
   cart={};st='idle';pin='';order=null;custText();render();
-  setTimeout(()=>{S.coin();newCustomer();render()},3200);
+  setTimeout(()=>{S.coin();newCustomer(true);render()},3200);
 }
 
 $('#prods').addEventListener('click',e=>{
   const b=e.target.closest('.pr');
   if(!b)return;
   const p=P[b.dataset.id];
-  if(p.s<=0){S.err();msg('هذه الخدمة غير متاحة حالياً — قم بالتوريد');return}
+  if(p.s<=0){S.err();speakBtn(p.n+' غير متاح');msg('هذه الخدمة غير متاحة حالياً — قم بالتوريد');return}
+  speakBtn(p.n);
   add(+b.dataset.id,1);
 });
 $('#cart').addEventListener('click',e=>{
   const b=e.target.closest('.q');
-  if(b)add(+b.dataset.c,+b.dataset.d);
+  if(!b)return;
+  const p=P[b.dataset.c];
+  speakBtn((+b.dataset.d>0?'زيادة ':'إنقاص ')+p.n);
+  add(+b.dataset.c,+b.dataset.d);
 });
 $('#clr').addEventListener('click',()=>{
   if(st==='busy')return;
   cart={};st='idle';pin='';
   $('#rc').classList.remove('on');
-  S.tap();msg('جاهز لاستقبال المريض');render();
+  S.tap();speakBtn('مسح الفاتورة');msg('جاهز لاستقبال المريض');render();
 });
-$('#pay').addEventListener('click',startPay);
+$('#pay').addEventListener('click',()=>{
+  speakBtn(Object.keys(cart).length?'تحصيل المبلغ':'الفاتورة فارغة');
+  startPay();
+});
 document.querySelector('.meth').addEventListener('click',e=>{
   const b=e.target.closest('button');
-  if(b)pick(b.dataset.m);
+  if(!b||b.disabled)return;
+  speakBtn(PAY_SPEAK[b.dataset.m]||b.textContent.trim());
+  pick(b.dataset.m);
 });
 $('#keys').addEventListener('click',e=>{
   const b=e.target.closest('button');
-  if(b)key(b.dataset.k);
+  if(!b)return;
+  speakBtn(DIGITS[b.dataset.k]||b.dataset.k);
+  key(b.dataset.k);
 });
 document.querySelector('.tabs').addEventListener('click',e=>{
   const b=e.target.closest('button');
-  if(b){tab=b.dataset.t;S.tap();renderTab()}
+  if(b){tab=b.dataset.t;S.tap();speakBtn(b.textContent.trim());renderTab()}
 });
 $('#tab').addEventListener('click',e=>{
+  const callB=e.target.closest('.inv-call');
+  if(callB){
+    hasUserGesture=true;
+    const num=callB.dataset.call;
+    announceInvoice(num);
+    msg('تم النداء على صاحب الفاتورة رقم #'+num);
+    return;
+  }
   const b=e.target.closest('.rs');
   if(!b)return;
-  P[b.dataset.r].s+=5;
+  const p=P[b.dataset.r];
+  p.s+=5;
   S.coin();
-  if(!order&&!busy){busy=true;setTimeout(()=>{newCustomer();render()},800)}
+  speakBtn('توريد '+p.n);
+  if(!order&&!busy){busy=true;setTimeout(()=>{newCustomer(true);render()},800)}
   render();
 });
 $('#snd').addEventListener('click',()=>{
   on=!on;
   $('#snd').textContent=on?'🔊 الصوت':'🔇 الصوت';
   if(on)S.tap();
+  speakBtn(on?'تشغيل الصوت':'إيقاف الصوت');
+});
+$('#ttsBtn').addEventListener('click',()=>{
+  ttsOn=!ttsOn;
+  $('#ttsBtn').textContent=ttsOn?'🗣️ نطق الأزرار':'🔇 بدون نطق';
+  S.tap();
+  if(ttsOn)speakBtn('تم تفعيل نطق الأزرار');
+  else if('speechSynthesis' in window){try{window.speechSynthesis.cancel()}catch(e){}}
 });
 $('#themeBtn').addEventListener('click',()=>{
   dark=!dark;
   document.documentElement.setAttribute('data-theme',dark?'dark':'light');
   $('#themeBtn').textContent=dark?'☀️ نهاري':'🌙 ليلي';
   S.tap();
+  speakBtn(dark?'الوضع الليلي':'الوضع النهاري');
 });
 $('#newCust').addEventListener('click',resetForNewCustomer);
+$('#callBtn').addEventListener('click',()=>{
+  hasUserGesture=true;
+  const num=order?order.num:lastInvoiceNum;
+  if(num){
+    announceInvoice(num);
+    msg('تم النداء على صاحب الفاتورة رقم #'+num);
+  }else{
+    resetForNewCustomer();
+  }
+});
+document.addEventListener('pointerdown',()=>{hasUserGesture=true},{once:true});
 
 newCustomer();
 render();
